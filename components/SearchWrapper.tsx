@@ -14,7 +14,6 @@ import {
   HelpCircle,
   Sparkles,
   BarChart2,
-  CalendarCheck,
   ClipboardList,
   Lightbulb,
   ShieldCheck,
@@ -48,15 +47,6 @@ const WORKSPACE_MODULES = [
     href: "/reports",
     cta: "View Reports",
     icon: BarChart2,
-    opensAiModal: false,
-  },
-  {
-    title: "Meeting Minutes",
-    description:
-      "Review published team decisions, agendas, attendees, and assigned action items.",
-    href: "/minutes",
-    cta: "Browse Minutes",
-    icon: CalendarCheck,
     opensAiModal: false,
   },
   {
@@ -263,7 +253,7 @@ export function SearchWrapper({
         </div>
       </section>
 
-      {/* ─── 3. Core Workspace Modules (Symmetric 3×2 Grid) ──────────────── */}
+      {/* ─── 3. Core Workspace Modules (Balanced Grid) ───────────────────── */}
       <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-14">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-7">
           <div>
@@ -290,7 +280,9 @@ export function SearchWrapper({
                   openAiAssistant();
                 }
               }}
-              className="group h-full flex flex-col justify-between p-5 rounded-xl bg-card border border-border/90 shadow-xs hover:shadow-md hover:border-brand-400/60 hover:-translate-y-0.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={`group h-full flex flex-col justify-between p-5 rounded-xl bg-card border border-border/90 shadow-xs hover:shadow-md hover:border-brand-400/60 hover:-translate-y-0.5 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                opensAiModal ? "lg:col-span-2" : ""
+              }`}
             >
               <div>
                 <div className="w-10 h-10 rounded-lg bg-brand-50 dark:bg-brand-900/50 text-brand-700 dark:text-brand-300 border border-brand-200/70 dark:border-brand-800 flex items-center justify-center mb-4 group-hover:bg-brand-600 group-hover:text-white group-hover:border-brand-600 transition-colors">

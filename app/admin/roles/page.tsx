@@ -73,6 +73,13 @@ function RoleModal({
     }
   };
 
+  const visiblePerms = PERMISSIONS.filter(
+    (p) => PERMISSION_LABELS[p]?.group !== "Meetings"
+  );
+  const visibleSelectedCount = form.permissions.filter(
+    (p) => PERMISSION_LABELS[p]?.group !== "Meetings"
+  ).length;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 overflow-y-auto pt-20 pb-20">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl">
@@ -115,13 +122,17 @@ function RoleModal({
                 Permissions Matrix
               </label>
               <span className="text-xs text-muted-foreground">
-                {form.permissions.length} of {PERMISSIONS.length} selected
+                {visibleSelectedCount} of {visiblePerms.length} selected
               </span>
             </div>
 
             {/* Grouped Permissions */}
             <div className="space-y-4 max-h-[420px] overflow-y-auto pr-1">
-              {Array.from(new Set(Object.values(PERMISSION_LABELS).map((l) => l.group))).map((group) => {
+              {Array.from(
+                new Set(Object.values(PERMISSION_LABELS).map((l) => l.group))
+              )
+                .filter((group) => group !== "Meetings")
+                .map((group) => {
                 const groupPerms = PERMISSIONS.filter((p) => PERMISSION_LABELS[p]?.group === group);
                 const allSelected = groupPerms.every((p) => form.permissions.includes(p));
                 const toggleGroup = () => {

@@ -50,7 +50,6 @@ import {
   UserCheck,
   Building2,
   BarChart3,
-  CalendarCheck,
   ClipboardList,
   UserCircle,
   ScrollText,
@@ -165,12 +164,6 @@ const navGroups: NavGroup[] = [
         label: "Reports",
         icon: BarChart3,
         scopePermission: { domain: "reports", action: "read" },
-      },
-      {
-        href: "/admin/meetings",
-        label: "Meeting Minutes",
-        icon: CalendarCheck,
-        scopePermission: { domain: "meetings", action: "read" },
       },
       {
         href: "/admin/surveys",

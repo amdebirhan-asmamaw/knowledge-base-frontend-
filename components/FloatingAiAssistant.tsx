@@ -22,7 +22,13 @@ import {
   FileSpreadsheet,
   ShieldCheck,
   ClipboardList,
+<<<<<<< Updated upstream
   Lightbulb,
+=======
+  CalendarCheck,
+  Lightbulb,
+  Building2,
+>>>>>>> Stashed changes
   Copy,
   Check,
   Bot,

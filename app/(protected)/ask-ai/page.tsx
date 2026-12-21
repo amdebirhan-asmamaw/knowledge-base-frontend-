@@ -10,7 +10,7 @@ import {
   FileSpreadsheet,
   ShieldCheck,
   ClipboardList,
-  CalendarCheck,
+  Lightbulb,
   ArrowRight,
   ShieldAlert,
   FileText,
@@ -47,10 +47,10 @@ export default function AskAiPage() {
       prompt: "What surveys are currently active, and what are the participant ratings and feedback trends?",
     },
     {
-      icon: CalendarCheck,
-      title: "Meeting Minutes & Notes",
-      desc: "Visibility-scoped meeting records, decisions, action points, and logistical coordination history.",
-      prompt: "What were the primary decisions and action items from recent meetings?",
+      icon: Lightbulb,
+      title: "Team Initiatives & Proposals",
+      desc: "Submitted improvement ideas, team feedback, evaluation scores, and strategic initiative status.",
+      prompt: "What team initiatives and improvement proposals are currently active or highly rated?",
     },
   ];
 

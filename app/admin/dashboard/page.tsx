@@ -18,7 +18,6 @@ import {
   Plus,
   ScrollText,
   HelpCircle,
-  CalendarCheck,
   ClipboardList,
   Lightbulb,
   UserCheck,
@@ -70,13 +69,6 @@ const QUICK_ACTIONS: QuickAction[] = [
     description: "Review submitted department reports",
     icon: BarChart3,
     scopePermission: { domain: "reports", action: "read" },
-  },
-  {
-    href: "/admin/meetings",
-    label: "Meeting Minutes",
-    description: "Record decisions and action items",
-    icon: CalendarCheck,
-    scopePermission: { domain: "meetings", action: "read" },
   },
   {
     href: "/admin/surveys",
@@ -448,7 +440,7 @@ function DashboardContent() {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {visibleQuickActions.map(({ href, label, description, icon: Icon }) => (
               <Link key={href} href={href} className="group">
                 <Card className="h-full p-5 border border-border/90 rounded-xl shadow-xs hover:shadow-md hover:border-brand-400/60 hover:-translate-y-0.5 transition-all bg-card flex items-center justify-between gap-3">

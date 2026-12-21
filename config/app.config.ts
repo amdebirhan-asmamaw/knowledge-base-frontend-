@@ -85,7 +85,7 @@ export const appConfig: AppConfig = {
     "Ahununu Express Knowledge Base & Internal Documentation Portal",
   heroSubtitle:
     process.env.NEXT_PUBLIC_APP_HERO_SUBTITLE ||
-    "Operational procedures, transport policies, branch directories, meeting minutes, and logistics standards across Ahununu Express.",
+    "Operational procedures, transport policies, branch directories, and logistics standards across Ahununu Express.",
 
   company: {
     name: process.env.NEXT_PUBLIC_COMPANY_NAME || "Ahununu Express",
@@ -156,14 +156,12 @@ export const appConfig: AppConfig = {
     header: [
       { label: "Home", href: "/" },
       { label: "Reports", href: "/reports" },
-      { label: "Minutes", href: "/minutes" },
       { label: "Surveys", href: "/surveys" },
       { label: "Initiatives", href: "/initiatives" },
       { label: "Ask AI", href: "/ask-ai" },
     ],
     footerKnowledge: [
       { label: "Reports", href: "/reports", icon: "BarChart2" },
-      { label: "Minutes", href: "/minutes", icon: "ClipboardList" },
       { label: "Surveys", href: "/surveys", icon: "FileText" },
       { label: "Initiatives", href: "/initiatives", icon: "Lightbulb" },
     ],
