@@ -3,50 +3,25 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import type { ChatMessage, Source } from "@/lib/api/ai.api";
 import { useAiChat } from "@/hooks/queries";
+import { useAuth } from "@/hooks/use-auth";
+import { AiMarkdown } from "@/components/ai/AiMarkdown";
+import { SourcePills, CitationPreviewPanel } from "@/components/ai/CitationPreview";
 import { Button } from "@/components/ui/button";
 import {
   Sparkles,
   Send,
-  FileText,
+  Square,
   AlertCircle,
   RotateCcw,
-  ExternalLink,
   User,
   Bot,
   Users,
   BookOpen,
   Copy,
   Check,
-  Search,
   ScrollText,
   BarChart3,
-  Lightbulb,
 } from "lucide-react";
-
-// ─── Markdown-lite renderer ───────────────────────────────────────────────────
-
-function renderMarkdown(text: string): string {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(
-      /`([^`]+)`/g,
-      '<code class="bg-violet-100/60 text-violet-800 px-1 py-0.5 rounded text-[12px] font-mono">$1</code>'
-    )
-    .replace(
-      /^[-•]\s+(.+)$/gm,
-      '<li class="ml-4 list-disc text-[13px] leading-relaxed py-0.5">$1</li>'
-    )
-    .replace(
-      /^\d+\.\s+(.+)$/gm,
-      '<li class="ml-4 list-decimal text-[13px] leading-relaxed py-0.5">$1</li>'
-    )
-    .replace(
-      /^#{1,3}\s+(.+)$/gm,
-      '<p class="font-semibold text-foreground mt-3 mb-1 text-[13px]">$1</p>'
-    )
-    .replace(/\n/g, "<br/>");
-}
 
 // ─── Copy button ──────────────────────────────────────────────────────────────
 
@@ -59,6 +34,7 @@ function CopyButton({ text }: { text: string }) {
   };
   return (
     <button
+      type="button"
       onClick={copy}
       className="opacity-0 group-hover/msg:opacity-100 transition-all duration-200 p-1.5 rounded-lg hover:bg-violet-50 text-muted-foreground hover:text-violet-600"
       title="Copy message"
@@ -95,33 +71,14 @@ function TypingIndicator() {
   );
 }
 
-function SourceCards({ sources }: { sources: Source[] }) {
-  if (!sources.length) return null;
-  return (
-    <div className="mt-2 flex flex-wrap gap-1.5">
-      {sources.map((src) => (
-        <a
-          key={src.slug}
-          href={`/documents/${src.slug}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-[11px] bg-white text-violet-700 border border-violet-200/80 rounded-lg px-2.5 py-1.5 hover:bg-violet-50 hover:border-violet-300 transition-all shadow-sm"
-        >
-          <FileText className="w-3 h-3 text-violet-400" />
-          <span className="max-w-[160px] truncate">{src.title}</span>
-          <ExternalLink className="w-2.5 h-2.5 opacity-40" />
-        </a>
-      ))}
-    </div>
-  );
-}
-
 function MessageBubble({
   msg,
   sources,
+  onSelectSource,
 }: {
   msg: ChatMessage;
   sources?: Source[];
+  onSelectSource: (source: Source) => void;
 }) {
   const isUser = msg.role === "user";
   return (
@@ -158,9 +115,10 @@ function MessageBubble({
             <span className="whitespace-pre-wrap">{msg.content}</span>
           ) : (
             <>
-              <div
-                className="prose-chat [&_li]:py-0.5 [&_strong]:text-foreground [&_br+br]:hidden"
-                dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.content) }}
+              <AiMarkdown
+                content={msg.content}
+                sources={sources}
+                onSelectSource={onSelectSource}
               />
               <div className="flex justify-end mt-1 -mb-1 -mr-1">
                 <CopyButton text={msg.content} />
@@ -168,7 +126,9 @@ function MessageBubble({
             </>
           )}
         </div>
-        {!isUser && sources && <SourceCards sources={sources} />}
+        {!isUser && sources && sources.length > 0 && (
+          <SourcePills sources={sources} onSelectSource={onSelectSource} />
+        )}
       </div>
     </div>
   );
@@ -221,8 +181,8 @@ function EmptyState() {
         Internal AI Assistant
       </h2>
       <p className="text-xs text-muted-foreground mb-1 max-w-[260px] leading-relaxed">
-        Full access to documents, FAQs, client profiles, observations, and
-        reports.
+        Scoped access to documents, FAQs, client profiles, observations, and
+        reports based on your permissions.
       </p>
 
       {/* Scope badges */}
@@ -256,6 +216,7 @@ function EmptyState() {
             <div className="space-y-1">
               {group.items.map((s) => (
                 <button
+                  type="button"
                   key={s}
                   className="w-full text-left text-xs px-3 py-2 rounded-lg border border-border/80 bg-white hover:border-violet-300 hover:bg-violet-50/50 hover:text-violet-700 transition-all text-muted-foreground shadow-sm"
                   onClick={() => {
@@ -274,7 +235,7 @@ function EmptyState() {
       </div>
 
       <p className="text-[10px] text-muted-foreground/40 mt-5">
-        Powered by Gemini · Scoped to your permissions
+        Scoped to your permissions • Verified in-place citations
       </p>
     </div>
   );
@@ -287,15 +248,19 @@ export function AdminChatInterface({
 }: {
   initialMessage?: string;
 }) {
+  const { roleName } = useAuth();
   const {
     messages,
     sourcesMap,
     isStreaming,
     error,
+    activeModel,
     send: sendMessage,
+    cancel,
     reset: resetChat,
   } = useAiChat();
   const [input, setInput] = useState("");
+  const [activeSource, setActiveSource] = useState<Source | null>(null);
   const sentInitial = useRef(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -305,6 +270,7 @@ export function AdminChatInterface({
     (text: string) => {
       const trimmed = text.trim();
       if (!trimmed || isStreaming) return;
+      setActiveSource(null);
       setInput("");
       if (textareaRef.current) textareaRef.current.style.height = "auto";
       void sendMessage(trimmed);
@@ -322,8 +288,10 @@ export function AdminChatInterface({
   }, [initialMessage]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isStreaming]);
+    if (!activeSource) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, isStreaming, activeSource]);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -349,6 +317,7 @@ export function AdminChatInterface({
 
   const reset = () => {
     resetChat();
+    setActiveSource(null);
     setInput("");
   };
 
@@ -359,7 +328,16 @@ export function AdminChatInterface({
     (!lastMsg || lastMsg.role !== "assistant" || lastMsg.content === "");
 
   return (
-    <div className="flex flex-col h-full bg-background">
+    <div className="relative flex flex-col h-full bg-background overflow-hidden">
+      {/* In-Place Citation Preview Overlay */}
+      {activeSource && (
+        <CitationPreviewPanel
+          source={activeSource}
+          onClose={() => setActiveSource(null)}
+          onAskAbout={(prompt) => send(prompt)}
+        />
+      )}
+
       {/* Toolbar */}
       <div className="flex items-center justify-between px-4 py-2.5 border-b border-border/60 shrink-0 bg-white/60 backdrop-blur-sm">
         <div className="flex items-center gap-2">
@@ -367,11 +345,16 @@ export function AdminChatInterface({
             <Sparkles className="w-3.5 h-3.5 text-violet-600" />
           </div>
           <div className="flex flex-col">
-            <span className="text-sm font-semibold text-foreground leading-tight">
+            <span className="text-sm font-semibold text-foreground leading-tight flex items-center gap-2">
               AI Assistant
+              {activeModel && (
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-200">
+                  {activeModel}
+                </span>
+              )}
             </span>
-            <span className="text-[10px] text-violet-600/70 font-medium leading-tight">
-              Admin · Full Access
+            <span className="text-[10px] text-violet-600/80 font-medium leading-tight capitalize">
+              {roleName || "Staff"} · Scoped by Permissions
             </span>
           </div>
         </div>
@@ -383,6 +366,7 @@ export function AdminChatInterface({
           )}
           {messages.length > 0 && (
             <Button
+              type="button"
               variant="ghost"
               size="sm"
               onClick={reset}
@@ -402,12 +386,7 @@ export function AdminChatInterface({
             <EmptyState />
           ) : (
             messages.map((msg, idx) => {
-              if (
-                msg.role === "assistant" &&
-                msg.content === "" &&
-                idx === messages.length - 1
-              )
-                return null;
+              if (msg.role === "assistant" && msg.content === "") return null;
               return (
                 <MessageBubble
                   key={idx}
@@ -415,6 +394,7 @@ export function AdminChatInterface({
                   sources={
                     msg.role === "assistant" ? sourcesMap[idx] : undefined
                   }
+                  onSelectSource={setActiveSource}
                 />
               );
             })
@@ -449,16 +429,28 @@ export function AdminChatInterface({
               disabled={isStreaming}
               className="flex-1 bg-transparent text-sm resize-none outline-none text-foreground placeholder:text-muted-foreground/60 disabled:opacity-50 min-h-[28px] max-h-[160px] py-1.5 leading-relaxed"
             />
-            <button
-              disabled={!input.trim() || isStreaming}
-              onClick={() => send(input)}
-              className="w-8 h-8 shrink-0 rounded-lg bg-gradient-to-br from-violet-600 to-violet-500 hover:from-violet-700 hover:to-violet-600 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-all shadow-sm shadow-violet-500/20 disabled:shadow-none"
-            >
-              <Send className="w-3.5 h-3.5 text-white" />
-            </button>
+            {isStreaming ? (
+              <button
+                type="button"
+                onClick={cancel}
+                className="w-8 h-8 shrink-0 rounded-lg bg-destructive hover:bg-destructive/90 flex items-center justify-center transition-all shadow-sm"
+                title="Stop generating"
+              >
+                <Square className="w-3.5 h-3.5 text-white" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!input.trim()}
+                onClick={() => send(input)}
+                className="w-8 h-8 shrink-0 rounded-lg bg-gradient-to-br from-violet-600 to-violet-500 hover:from-violet-700 hover:to-violet-600 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-all shadow-sm shadow-violet-500/20 disabled:shadow-none"
+              >
+                <Send className="w-3.5 h-3.5 text-white" />
+              </button>
+            )}
           </div>
           <p className="text-[10px] text-muted-foreground/40 text-center mt-2">
-            ↵ Send · ⇧↵ New line · Scoped to your role and permissions
+            ↵ Send · ⇧↵ New line · Click any citation to preview in place
           </p>
         </div>
       </div>

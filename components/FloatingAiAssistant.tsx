@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useAiChat } from "@/hooks/queries";
 import type { ChatMessage, Source } from "@/lib/api/ai.api";
+import { AiMarkdown } from "@/components/ai/AiMarkdown";
+import { SourcePills, CitationPreviewPanel } from "@/components/ai/CitationPreview";
 import {
   Dialog,
   DialogContent,
@@ -18,19 +19,14 @@ import {
   Send,
   Square,
   RotateCcw,
-  FileText,
   FileSpreadsheet,
   ShieldCheck,
   ClipboardList,
-  CalendarCheck,
-  Building2,
+  Lightbulb,
   Copy,
   Check,
   Bot,
-  User,
-  ExternalLink,
   AlertCircle,
-  Paperclip,
   CheckCircle2,
 } from "lucide-react";
 import { appConfig } from "@/config/app.config";
@@ -51,183 +47,6 @@ export function openAiAssistant(initialPrompt?: string) {
   }
 }
 
-// ─── Markdown Renderer ────────────────────────────────────────────────────────
-
-function renderMarkdown(text: string): string {
-  if (!text) return "";
-  const codeBlocks: string[] = [];
-
-  // 1. Isolate fenced code blocks
-  let processed = text.replace(/```([\s\S]*?)```/g, (_, code) => {
-    const id = `___CODE_BLOCK_${codeBlocks.length}___`;
-    const cleanCode = code
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
-    codeBlocks.push(
-      `<pre class="my-2.5 p-3 rounded-xl bg-zinc-900 text-zinc-100 font-mono text-[12px] leading-relaxed overflow-x-auto shadow-inner border border-zinc-800"><code>${cleanCode}</code></pre>`
-    );
-    return id;
-  });
-
-  // 2. Escape HTML on text outside code blocks
-  processed = processed
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-
-  // 3. Inline formatting
-  processed = processed
-    .replace(
-      /`([^`]+)`/g,
-      '<code class="bg-brand-50 dark:bg-brand-950/80 text-brand-800 dark:text-brand-300 font-mono text-[12px] px-1.5 py-0.5 rounded-md border border-brand-200 dark:border-brand-800">$1</code>'
-    )
-    .replace(
-      /\*\*(.+?)\*\*/g,
-      '<strong class="font-semibold text-foreground">$1</strong>'
-    )
-    .replace(/\*(.+?)\*/g, '<em class="italic">$1</em>')
-    .replace(
-      /^### (.*$)/gim,
-      '<h4 class="font-semibold text-foreground text-sm mt-3.5 mb-1.5">$1</h4>'
-    )
-    .replace(
-      /^## (.*$)/gim,
-      '<h3 class="font-bold text-foreground text-base mt-4 mb-2 pb-1 border-b border-border/40">$1</h3>'
-    )
-    .replace(
-      /^# (.*$)/gim,
-      '<h2 class="font-bold text-foreground text-lg mt-4 mb-2.5">$1</h2>'
-    )
-    .replace(
-      /^[-*•]\s+(.*)$/gim,
-      '<li class="ml-4 list-disc text-[13px] leading-relaxed py-0.5">$1</li>'
-    )
-    .replace(
-      /^\d+\.\s+(.*)$/gim,
-      '<li class="ml-4 list-decimal text-[13px] leading-relaxed py-0.5">$1</li>'
-    )
-    .replace(/\n/g, "<br/>");
-
-  // 4. Restore code blocks
-  codeBlocks.forEach((block, i) => {
-    processed = processed.replace(`___CODE_BLOCK_${i}___`, block);
-  });
-
-  return processed;
-}
-
-// ─── Source Pill Helper ───────────────────────────────────────────────────────
-
-function resolveSourceUrl(slug: string): string {
-  if (!slug) return "#";
-  if (
-    slug.startsWith("http://") ||
-    slug.startsWith("https://") ||
-    slug.startsWith("/")
-  ) {
-    return slug;
-  }
-  if (
-    slug.startsWith("admin/") ||
-    slug.startsWith("policies/") ||
-    slug.startsWith("surveys") ||
-    slug.startsWith("survey/") ||
-    slug.startsWith("minutes") ||
-    slug.startsWith("reports")
-  ) {
-    return `/${slug}`;
-  }
-  return `/documents/${slug}`;
-}
-
-function getSourceMeta(src: Source) {
-  const s = (src.slug || "").toLowerCase();
-  const t = (src.title || "").toLowerCase();
-
-  if (s.includes("report") || t.startsWith("report:")) {
-    return {
-      icon: FileSpreadsheet,
-      label: "Report",
-      color:
-        "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800",
-    };
-  }
-  if (s.includes("polic") || t.startsWith("policy:")) {
-    return {
-      icon: ShieldCheck,
-      label: "Policy",
-      color:
-        "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800",
-    };
-  }
-  if (s.includes("survey") || t.startsWith("survey:")) {
-    return {
-      icon: ClipboardList,
-      label: "Survey",
-      color:
-        "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800",
-    };
-  }
-  if (s.includes("meeting") || t.startsWith("meeting:")) {
-    return {
-      icon: CalendarCheck,
-      label: "Minutes",
-      color:
-        "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800",
-    };
-  }
-  if (s.includes("client") || t.startsWith("client:")) {
-    return {
-      icon: Building2,
-      label: "Client",
-      color:
-        "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800",
-    };
-  }
-  return {
-    icon: FileText,
-    label: "Knowledge",
-    color:
-      "bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-900/40 dark:text-slate-300 dark:border-slate-800",
-  };
-}
-
-function SourcePills({ sources }: { sources: Source[] }) {
-  if (!sources || sources.length === 0) return null;
-
-  return (
-    <div className="mt-3 pt-2.5 border-t border-border/40">
-      <div className="text-[11px] font-medium text-muted-foreground mb-1.5 flex items-center gap-1.5">
-        <Paperclip className="w-3 h-3 text-brand-500" />
-        <span>Verified Citations & Context:</span>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {sources.map((src, i) => {
-          const meta = getSourceMeta(src);
-          const Icon = meta.icon;
-          const url = resolveSourceUrl(src.slug);
-
-          return (
-            <Link
-              key={i}
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-lg border shadow-xs transition-all hover:scale-[1.02] hover:shadow-sm ${meta.color}`}
-              title={src.title}
-            >
-              <Icon className="w-3 h-3 shrink-0" />
-              <span className="max-w-[170px] truncate">{src.title}</span>
-              <ExternalLink className="w-2.5 h-2.5 opacity-60 ml-0.5 shrink-0" />
-            </Link>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 // ─── Copy Button ──────────────────────────────────────────────────────────────
 
 function CopyButton({ text }: { text: string }) {
@@ -241,6 +60,7 @@ function CopyButton({ text }: { text: string }) {
 
   return (
     <button
+      type="button"
       onClick={copy}
       className="p-1 rounded-md text-muted-foreground/60 hover:text-foreground hover:bg-muted/80 transition-colors"
       title="Copy response"
@@ -260,6 +80,7 @@ function CopyButton({ text }: { text: string }) {
 export function FloatingAiAssistant() {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
+  const [activeSource, setActiveSource] = useState<Source | null>(null);
   const { data: session } = useSession();
 
   const {
@@ -278,10 +99,10 @@ export function FloatingAiAssistant() {
 
   // Auto-scroll on new messages or streaming chunks
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !activeSource) {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages, isStreaming, isOpen]);
+  }, [messages, isStreaming, isOpen, activeSource]);
 
   // Global Keyboard Shortcut: Ctrl+J / Cmd+J toggles modal
   useEffect(() => {
@@ -300,12 +121,11 @@ export function FloatingAiAssistant() {
     const handleOpenEvent = (e: Event) => {
       const customEvent = e as CustomEvent<{ prompt?: string }>;
       setIsOpen(true);
+      setActiveSource(null);
       if (customEvent.detail?.prompt) {
         setInput(customEvent.detail.prompt);
         setTimeout(() => {
-          if (textareaRef.current) {
-            textareaRef.current.focus();
-          }
+          textareaRef.current?.focus();
         }, 100);
       }
     };
@@ -315,17 +135,25 @@ export function FloatingAiAssistant() {
 
   // Focus textarea when modal opens
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !activeSource) {
       setTimeout(() => {
         textareaRef.current?.focus();
       }, 150);
     }
-  }, [isOpen]);
+  }, [isOpen, activeSource]);
+
+  const handleOpenChange = (open: boolean) => {
+    setIsOpen(open);
+    if (!open) {
+      setActiveSource(null);
+    }
+  };
 
   const handleSend = useCallback(
     (textToSend?: string) => {
       const text = (textToSend ?? input).trim();
       if (!text || isStreaming) return;
+      setActiveSource(null);
       setInput("");
       if (textareaRef.current) {
         textareaRef.current.style.height = "auto";
@@ -350,6 +178,7 @@ export function FloatingAiAssistant() {
 
   const handleReset = () => {
     reset();
+    setActiveSource(null);
     setInput("");
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
@@ -359,6 +188,11 @@ export function FloatingAiAssistant() {
 
   const userRole = session?.user?.role?.name || "Staff";
   const userInitial = session?.user?.name?.[0]?.toUpperCase() || "U";
+
+  const lastMsg = messages[messages.length - 1];
+  const awaitingFirstToken =
+    isStreaming &&
+    (!lastMsg || lastMsg.role !== "assistant" || lastMsg.content === "");
 
   // Preset starter suggestions
   const starters = [
@@ -378,9 +212,9 @@ export function FloatingAiAssistant() {
       icon: ClipboardList,
     },
     {
-      title: "Meetings & Action Items",
-      prompt: "Summarize the major decisions and next action items from recent meeting minutes.",
-      icon: CalendarCheck,
+      title: "Team Initiatives & Ideas",
+      prompt: "Summarize active team initiatives, proposals, and their current evaluation status.",
+      icon: Lightbulb,
     },
   ];
 
@@ -389,6 +223,7 @@ export function FloatingAiAssistant() {
       {/* ─── Floating Trigger Button (Bottom-Right) ───────────────────── */}
       {!isOpen && (
         <button
+          type="button"
           onClick={() => setIsOpen(true)}
           aria-label="Open AI Assistant (Ctrl+J)"
           title="Open AI Assistant (Ctrl+J)"
@@ -406,11 +241,20 @@ export function FloatingAiAssistant() {
       )}
 
       {/* ─── Modal Dialog (Explicitly Dialog, Not Drawer/Sheet) ────────── */}
-      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <Dialog open={isOpen} onOpenChange={handleOpenChange}>
         <DialogContent
-          showCloseButton={true}
+          showCloseButton={!activeSource}
           className="sm:max-w-3xl md:max-w-4xl w-[96vw] h-[680px] max-h-[88vh] p-0 flex flex-col gap-0 rounded-2xl overflow-hidden border border-border/80 shadow-2xl bg-background"
         >
+          {/* ─── In-Place Citation Preview Overlay ─────────────────── */}
+          {activeSource && (
+            <CitationPreviewPanel
+              source={activeSource}
+              onClose={() => setActiveSource(null)}
+              onAskAbout={(prompt) => handleSend(prompt)}
+            />
+          )}
+
           {/* ─── Header ────────────────────────────────────────────── */}
           <DialogHeader className="px-5 py-3.5 border-b border-border/70 bg-secondary/30 shrink-0 flex flex-row items-center justify-between text-left">
             <div className="flex items-center gap-3">
@@ -420,15 +264,17 @@ export function FloatingAiAssistant() {
               <div>
                 <DialogTitle className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground">
                   <span>{appConfig.ai.assistantName}</span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-brand-accent/15 text-brand-800 dark:text-brand-200 border border-brand-accent/30">
-                    <span className="w-1.5 h-1.5 rounded-full bg-brand-accent animate-pulse" />
-                    {activeModel || "gemini-flash"}
-                  </span>
+                  {activeModel && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-brand-accent/15 text-brand-800 dark:text-brand-200 border border-brand-accent/30">
+                      <span className="w-1.5 h-1.5 rounded-full bg-brand-accent animate-pulse" />
+                      {activeModel}
+                    </span>
+                  )}
                 </DialogTitle>
                 <DialogDescription className="text-[11px] text-muted-foreground mt-0.5">
                   Scoped intelligence • Role:{" "}
                   <strong className="text-foreground capitalize">{userRole}</strong> •
-                  Includes file attachments, policies & surveys
+                  In-place verified citations
                 </DialogDescription>
               </div>
             </div>
@@ -436,6 +282,7 @@ export function FloatingAiAssistant() {
             <div className="flex items-center gap-1.5 pr-8">
               {messages.length > 0 && (
                 <Button
+                  type="button"
                   variant="ghost"
                   size="sm"
                   onClick={handleReset}
@@ -471,6 +318,7 @@ export function FloatingAiAssistant() {
                     const Icon = st.icon;
                     return (
                       <button
+                        type="button"
                         key={i}
                         onClick={() => handleSend(st.prompt)}
                         className="group flex flex-col p-3 rounded-xl border border-border/70 bg-card hover:bg-secondary/50 hover:border-brand-500/40 transition-all text-left shadow-xs hover:shadow-sm"
@@ -497,7 +345,8 @@ export function FloatingAiAssistant() {
                   isAssistant &&
                   idx === messages.length - 1;
 
-                if (isAssistant && !msg.content && !isLatestStreaming) {
+                // Hide the empty assistant placeholder while awaiting first token
+                if (isAssistant && !msg.content) {
                   return null;
                 }
 
@@ -536,18 +385,17 @@ export function FloatingAiAssistant() {
                           <div className="whitespace-pre-wrap">{msg.content}</div>
                         ) : (
                           <>
-                            <div
-                              className="prose-chat [&_li]:py-0.5 [&_strong]:text-foreground [&_br+br]:hidden"
-                              dangerouslySetInnerHTML={{
-                                __html: renderMarkdown(msg.content),
-                              }}
+                            <AiMarkdown
+                              content={msg.content}
+                              sources={sources}
+                              onSelectSource={setActiveSource}
                             />
                             {/* Blinking cursor while streaming token */}
                             {isLatestStreaming && (
                               <span className="inline-block w-1.5 h-3.5 ml-1 bg-brand-accent animate-pulse align-middle" />
                             )}
                             {/* Action row */}
-                            {msg.content && !isStreaming && (
+                            {msg.content && !isLatestStreaming && (
                               <div className="flex justify-end mt-1.5 -mb-1 -mr-1">
                                 <CopyButton text={msg.content} />
                               </div>
@@ -556,9 +404,12 @@ export function FloatingAiAssistant() {
                         )}
                       </div>
 
-                      {/* Source Citations */}
+                      {/* Verified Source Citations — In-place preview only */}
                       {isAssistant && sources && sources.length > 0 && (
-                        <SourcePills sources={sources} />
+                        <SourcePills
+                          sources={sources}
+                          onSelectSource={setActiveSource}
+                        />
                       )}
                     </div>
                   </div>
@@ -567,25 +418,23 @@ export function FloatingAiAssistant() {
             )}
 
             {/* Awaiting initial stream token */}
-            {isStreaming &&
-              messages.length > 0 &&
-              messages[messages.length - 1].role === "user" && (
-                <div className="flex items-start gap-3">
-                  <div className="w-7 h-7 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <Bot className="w-4 h-4" />
-                  </div>
-                  <div className="bg-card border border-border/70 rounded-2xl rounded-tl-xs px-4 py-3 shadow-xs">
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span className="inline-flex gap-1">
-                        <span className="w-1.5 h-1.5 bg-brand-accent rounded-full animate-bounce [animation-delay:-0.3s]" />
-                        <span className="w-1.5 h-1.5 bg-brand-accent rounded-full animate-bounce [animation-delay:-0.15s]" />
-                        <span className="w-1.5 h-1.5 bg-brand-accent rounded-full animate-bounce" />
-                      </span>
-                      <span>Retrieving scoped context & parsing files…</span>
-                    </div>
+            {awaitingFirstToken && (
+              <div className="flex items-start gap-3">
+                <div className="w-7 h-7 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Bot className="w-4 h-4" />
+                </div>
+                <div className="bg-card border border-border/70 rounded-2xl rounded-tl-xs px-4 py-3 shadow-xs">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="inline-flex gap-1">
+                      <span className="w-1.5 h-1.5 bg-brand-accent rounded-full animate-bounce [animation-delay:-0.3s]" />
+                      <span className="w-1.5 h-1.5 bg-brand-accent rounded-full animate-bounce [animation-delay:-0.15s]" />
+                      <span className="w-1.5 h-1.5 bg-brand-accent rounded-full animate-bounce" />
+                    </span>
+                    <span>Retrieving scoped context & verifying citations…</span>
                   </div>
                 </div>
-              )}
+              </div>
+            )}
 
             {/* Error display */}
             {error && (
@@ -617,6 +466,7 @@ export function FloatingAiAssistant() {
 
               {isStreaming ? (
                 <Button
+                  type="button"
                   size="icon"
                   variant="destructive"
                   onClick={cancel}
@@ -627,6 +477,7 @@ export function FloatingAiAssistant() {
                 </Button>
               ) : (
                 <Button
+                  type="button"
                   size="icon"
                   disabled={!input.trim()}
                   onClick={() => handleSend()}
@@ -645,7 +496,7 @@ export function FloatingAiAssistant() {
               </span>
               <span className="ml-auto inline-flex items-center gap-1 text-brand-700 dark:text-brand-300">
                 <CheckCircle2 className="w-3 h-3 text-brand-accent" />
-                Zero data leakage • Strictly scoped by user role
+                Zero data leakage • Verified in-place citations
               </span>
             </div>
           </div>

@@ -192,7 +192,7 @@ const navGroups: NavGroup[] = [
 
 function AdminSidebar() {
   const pathname = usePathname();
-  const { hasPermission, hasScopePermission } = useAuth();
+  const { hasPermission, hasScopePermission, isAuthenticated } = useAuth();
 
   const isItemVisible = (item: {
     permission?: Permission;
@@ -313,7 +313,7 @@ function AdminSidebar() {
         })}
 
         {/* AI Assistant */}
-        {hasPermission("ai:admin") && (
+        {isAuthenticated && (
           <SidebarGroup>
             <SidebarGroupLabel>Tools</SidebarGroupLabel>
             <SidebarMenu>

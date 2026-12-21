@@ -5,10 +5,13 @@ import { useQuery } from "@tanstack/react-query";
 import type { ChatMessage, Source } from "@/lib/api/ai.api";
 import { getFullTreeClient, type CategoryNode } from "@/lib/api/documents.api";
 import { useAiChat } from "@/hooks/queries";
+import { AiMarkdown } from "@/components/ai/AiMarkdown";
+import { SourcePills, CitationPreviewPanel } from "@/components/ai/CitationPreview";
 import { Button } from "@/components/ui/button";
 import {
   Sparkles,
   Send,
+  Square,
   FileText,
   AlertCircle,
   RotateCcw,
@@ -19,34 +22,8 @@ import {
   BookOpen,
   Search,
   HelpCircle,
-  MessageSquare,
 } from "lucide-react";
 import { appConfig } from "@/config/app.config";
-
-// ─── Markdown-lite renderer ───────────────────────────────────────────────────
-
-function renderMarkdown(text: string): string {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(
-      /`([^`]+)`/g,
-      '<code class="bg-primary/8 text-primary px-1 py-0.5 rounded text-[12px] font-mono">$1</code>'
-    )
-    .replace(
-      /^[-•]\s+(.+)$/gm,
-      '<li class="ml-4 list-disc text-[13px] leading-relaxed py-0.5">$1</li>'
-    )
-    .replace(
-      /^\d+\.\s+(.+)$/gm,
-      '<li class="ml-4 list-decimal text-[13px] leading-relaxed py-0.5">$1</li>'
-    )
-    .replace(
-      /^#{1,3}\s+(.+)$/gm,
-      '<p class="font-semibold text-foreground mt-3 mb-1 text-[13px]">$1</p>'
-    )
-    .replace(/\n/g, "<br/>");
-}
 
 // ─── Copy button ──────────────────────────────────────────────────────────────
 
@@ -59,6 +36,7 @@ function CopyButton({ text }: { text: string }) {
   };
   return (
     <button
+      type="button"
       onClick={copy}
       className="opacity-0 group-hover/msg:opacity-100 transition-all duration-200 p-1 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground"
       title="Copy message"
@@ -98,39 +76,14 @@ function TypingIndicator() {
   );
 }
 
-function SourceCards({
-  sources,
-  onAsk,
-}: {
-  sources: Source[];
-  onAsk: (text: string) => void;
-}) {
-  if (!sources.length) return null;
-  return (
-    <div className="mt-2 flex flex-wrap gap-1.5">
-      {sources.map((src) => (
-        <button
-          key={src.slug}
-          onClick={() => onAsk(`Summarize the document "${src.title}"`)}
-          className="inline-flex items-center gap-1.5 text-[11px] bg-white border border-border/60 rounded-lg px-2 py-1 text-muted-foreground hover:text-primary hover:border-primary/25 transition-all cursor-pointer"
-          title={`Summarize "${src.title}"`}
-        >
-          <FileText className="w-2.5 h-2.5 text-primary/50" />
-          <span className="max-w-[160px] truncate">{src.title}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function MessageBubble({
   msg,
   sources,
-  onAsk,
+  onSelectSource,
 }: {
   msg: ChatMessage;
   sources?: Source[];
-  onAsk: (text: string) => void;
+  onSelectSource: (source: Source) => void;
 }) {
   const isUser = msg.role === "user";
   return (
@@ -167,9 +120,10 @@ function MessageBubble({
             <span className="whitespace-pre-wrap">{msg.content}</span>
           ) : (
             <>
-              <div
-                className="prose-chat [&_li]:py-0.5 [&_strong]:text-foreground [&_br+br]:hidden"
-                dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.content) }}
+              <AiMarkdown
+                content={msg.content}
+                sources={sources}
+                onSelectSource={onSelectSource}
               />
               <div className="flex justify-end mt-1 -mb-1 -mr-1">
                 <CopyButton text={msg.content} />
@@ -177,7 +131,9 @@ function MessageBubble({
             </>
           )}
         </div>
-        {!isUser && sources && <SourceCards sources={sources} onAsk={onAsk} />}
+        {!isUser && sources && sources.length > 0 && (
+          <SourcePills sources={sources} onSelectSource={onSelectSource} />
+        )}
       </div>
     </div>
   );
@@ -213,7 +169,7 @@ function EmptyState({
     const allDocs = tree.flatMap((c) =>
       c.sections.flatMap((s) => s.documents.map((d) => d.title))
     );
-    const shuffled = allDocs.sort(() => 0.5 - Math.random());
+    const shuffled = [...allDocs].sort(() => 0.5 - Math.random());
     for (const title of shuffled.slice(0, Math.max(0, 4 - items.length))) {
       items.push(`Summarize "${title}"`);
     }
@@ -255,6 +211,7 @@ function EmptyState({
               ICON_PALETTE[i % ICON_PALETTE.length];
             return (
               <button
+                type="button"
                 key={text}
                 onClick={() => onSuggestion(text)}
                 className="group flex items-start gap-2.5 text-left px-3 py-2.5 rounded-xl border border-border/60 bg-white hover:border-primary/25 hover:shadow-sm transition-all"
@@ -283,16 +240,20 @@ export function ChatInterface() {
     isStreaming,
     error,
     send: sendMessage,
+    cancel,
     reset: resetChat,
   } = useAiChat();
   const [input, setInput] = useState("");
+  const [activeSource, setActiveSource] = useState<Source | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isStreaming]);
+    if (!activeSource) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, isStreaming, activeSource]);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -307,6 +268,7 @@ export function ChatInterface() {
     (text: string) => {
       const trimmed = text.trim();
       if (!trimmed || isStreaming) return;
+      setActiveSource(null);
       setInput("");
       if (textareaRef.current) textareaRef.current.style.height = "auto";
       void sendMessage(trimmed);
@@ -336,6 +298,7 @@ export function ChatInterface() {
 
   const reset = () => {
     resetChat();
+    setActiveSource(null);
     setInput("");
   };
 
@@ -346,7 +309,16 @@ export function ChatInterface() {
     (!lastMsg || lastMsg.role !== "assistant" || lastMsg.content === "");
 
   return (
-    <div className="flex flex-col h-full bg-background">
+    <div className="relative flex flex-col h-full bg-background overflow-hidden">
+      {/* In-Place Citation Preview Overlay */}
+      {activeSource && (
+        <CitationPreviewPanel
+          source={activeSource}
+          onClose={() => setActiveSource(null)}
+          onAskAbout={(prompt) => send(prompt)}
+        />
+      )}
+
       {/* Toolbar */}
       <div className="flex items-center justify-between px-4 py-2 border-b border-border/50 shrink-0 bg-white/60 backdrop-blur-sm">
         <div className="flex items-center gap-2">
@@ -365,6 +337,7 @@ export function ChatInterface() {
           )}
           {messages.length > 0 && (
             <Button
+              type="button"
               variant="ghost"
               size="sm"
               onClick={reset}
@@ -384,12 +357,7 @@ export function ChatInterface() {
             <EmptyState onSuggestion={handleSuggestion} />
           ) : (
             messages.map((msg, idx) => {
-              if (
-                msg.role === "assistant" &&
-                msg.content === "" &&
-                idx === messages.length - 1
-              )
-                return null;
+              if (msg.role === "assistant" && msg.content === "") return null;
               return (
                 <MessageBubble
                   key={idx}
@@ -397,7 +365,7 @@ export function ChatInterface() {
                   sources={
                     msg.role === "assistant" ? sourcesMap[idx] : undefined
                   }
-                  onAsk={handleSuggestion}
+                  onSelectSource={setActiveSource}
                 />
               );
             })
@@ -427,17 +395,31 @@ export function ChatInterface() {
               disabled={isStreaming}
               className="flex-1 bg-transparent text-sm resize-none outline-none text-foreground placeholder:text-muted-foreground/50 disabled:opacity-50 min-h-[28px] max-h-[160px] py-1.5 leading-relaxed"
             />
-            <Button
-              size="icon"
-              className="w-8 h-8 shrink-0 rounded-lg bg-primary hover:bg-primary/90 shadow-sm shadow-primary/15 transition-all disabled:shadow-none"
-              disabled={!input.trim() || isStreaming}
-              onClick={() => send(input)}
-            >
-              <Send className="w-3.5 h-3.5" />
-            </Button>
+            {isStreaming ? (
+              <Button
+                type="button"
+                size="icon"
+                variant="destructive"
+                className="w-8 h-8 shrink-0 rounded-lg"
+                onClick={cancel}
+                title="Stop generating"
+              >
+                <Square className="w-3.5 h-3.5" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="icon"
+                className="w-8 h-8 shrink-0 rounded-lg bg-primary hover:bg-primary/90 shadow-sm shadow-primary/15 transition-all disabled:shadow-none"
+                disabled={!input.trim()}
+                onClick={() => send(input)}
+              >
+                <Send className="w-3.5 h-3.5" />
+              </Button>
+            )}
           </div>
           <p className="text-[10px] text-muted-foreground/40 text-center mt-2">
-            ↵ Send · ⇧↵ New line
+            ↵ Send · ⇧↵ New line · Click any citation to preview in place
           </p>
         </div>
       </div>

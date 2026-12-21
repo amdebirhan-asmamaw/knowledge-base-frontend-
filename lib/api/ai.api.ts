@@ -5,10 +5,42 @@ export interface ChatMessage {
   content: string;
 }
 
+export type SourceType =
+  | "document"
+  | "faq"
+  | "policy"
+  | "client"
+  | "report"
+  | "meeting"
+  | "survey"
+  | "initiative";
+
+export interface SourceMeta {
+  category?: string;
+  section?: string;
+  author?: string;
+  department?: string;
+  date?: string;
+  status?: string;
+  periodType?: string;
+  attachmentNames?: string[];
+  industry?: string;
+  tier?: string;
+  averageRating?: number;
+  responsesCount?: number;
+  evaluationTier?: string;
+  evaluationScore?: number | null;
+}
+
 export interface Source {
+  id: string;
+  type: SourceType;
+  entityId: string;
   title: string;
   slug: string;
   docId?: string;
+  excerpt: string;
+  meta?: SourceMeta;
 }
 
 export interface ChatResult {

@@ -5,10 +5,26 @@ import { API_BASE_URL } from "@/config/app.config";
 const API_BASE = API_BASE_URL;
 
 export type StreamEvent =
+  | { type: "meta"; meta?: unknown }
   | { type: "sources"; sources: Source[]; meta?: unknown }
   | { type: "delta"; text: string }
-  | { type: "done"; reply: string }
+  | { type: "done"; reply: string; sources?: Source[] }
   | { type: "error"; message: string };
+
+function parseFrame(frame: string): StreamEvent | null {
+  const dataLines = frame
+    .split("\n")
+    .filter((l) => l.startsWith("data:"))
+    .map((l) => l.slice(5).trim());
+  if (dataLines.length === 0) return null;
+  const payload = dataLines.join("\n");
+  if (!payload) return null;
+  try {
+    return JSON.parse(payload) as StreamEvent;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Stream an AI chat response via SSE.
@@ -19,20 +35,30 @@ export type StreamEvent =
 export async function* streamChatMessage(
   message: string,
   history: ChatMessage[],
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): AsyncGenerator<StreamEvent> {
   const session = await getSession();
   const res = await fetch(`${API_BASE}/ai/stream`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {}),
+      ...(session?.accessToken
+        ? { Authorization: `Bearer ${session.accessToken}` }
+        : {}),
     },
     body: JSON.stringify({ message, history }),
     signal,
   });
 
   if (!res.ok || !res.body) {
+    if (res.status === 401) {
+      yield {
+        type: "error",
+        message: "Your session has expired. Please sign in again.",
+      };
+      return;
+    }
+
     let msg = "AI service is unavailable. Please try again.";
     try {
       const json = await res.json();
@@ -50,23 +76,27 @@ export async function* streamChatMessage(
 
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
+    if (done) {
+      buffer += decoder.decode();
+      break;
+    }
     buffer += decoder.decode(value, { stream: true });
+    buffer = buffer.replace(/\r\n/g, "\n");
 
     // SSE frames are separated by a blank line.
     let sep: number;
     while ((sep = buffer.indexOf("\n\n")) !== -1) {
       const frame = buffer.slice(0, sep);
       buffer = buffer.slice(sep + 2);
-      const line = frame.split("\n").find((l) => l.startsWith("data:"));
-      if (!line) continue;
-      const payload = line.slice(5).trim();
-      if (!payload) continue;
-      try {
-        yield JSON.parse(payload) as StreamEvent;
-      } catch {
-        /* ignore malformed frame */
-      }
+      const parsed = parseFrame(frame);
+      if (parsed) yield parsed;
     }
+  }
+
+  // Flush any trailing frame left in buffer when the stream closes without a blank line.
+  const trailing = buffer.replace(/\r\n/g, "\n").trim();
+  if (trailing) {
+    const parsed = parseFrame(trailing);
+    if (parsed) yield parsed;
   }
 }
