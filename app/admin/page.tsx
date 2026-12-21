@@ -93,20 +93,24 @@ function LoginForm() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="min-h-screen relative overflow-hidden flex items-center justify-center bg-background">
+        <div className="absolute inset-0 bg-blueprint-pattern opacity-40 pointer-events-none" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[560px] rounded-full bg-brand-200/30 dark:bg-brand-800/25 blur-[120px] pointer-events-none" />
+        <Loader2 className="relative z-10 w-8 h-8 animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-secondary/50 to-background flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
+    <div className="min-h-screen relative overflow-hidden bg-background flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-blueprint-pattern opacity-40 pointer-events-none" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[560px] rounded-full bg-brand-200/30 dark:bg-brand-800/25 blur-[120px] pointer-events-none" />
+      <div className="relative z-10 w-full max-w-md">
         {/* Logo */}
         <AppLogo variant="admin" />
 
         {/* Card */}
-        <div className="bg-card rounded-xl shadow-lg border border-border p-8">
+        <div className="bg-card rounded-2xl shadow-xl shadow-brand-950/5 border border-border p-8">
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
               {/* Email */}

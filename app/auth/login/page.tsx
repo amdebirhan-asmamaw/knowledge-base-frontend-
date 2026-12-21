@@ -7,7 +7,17 @@ import { Loader2, Eye, EyeOff, LogIn, AlertCircle } from "lucide-react";
 import { AppLogo } from "@/components/AppLogo";
 import { appConfig } from "@/config/app.config";
 
-// ─── Inner component uses useSearchParams — must be inside <Suspense> ─────────
+function AuthBackground({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen relative overflow-hidden flex items-center justify-center bg-background px-4 py-10">
+      <div className="absolute inset-0 bg-blueprint-pattern opacity-40 pointer-events-none" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[560px] rounded-full bg-brand-200/30 dark:bg-brand-800/25 blur-[120px] pointer-events-none" />
+      <div className="relative z-10 w-full flex items-center justify-center">
+        {children}
+      </div>
+    </div>
+  );
+}
 
 function LoginForm() {
   const { data: session, status } = useSession();
@@ -28,9 +38,9 @@ function LoginForm() {
 
   if (status === "loading" || status === "authenticated") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
+      <AuthBackground>
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
-      </div>
+      </AuthBackground>
     );
   }
 
@@ -60,15 +70,12 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-slate-100 px-4">
+    <AuthBackground>
       <div className="w-full max-w-sm">
-        {/* Logo / Brand */}
         <AppLogo variant="auth" title={appConfig.name} subtitle="Sign in to your account" />
 
-        {/* Card */}
-        <div className="bg-white rounded-2xl border border-border shadow-sm p-8">
+        <div className="bg-card rounded-2xl border border-border shadow-xl shadow-brand-950/5 p-8">
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Email */}
             <div>
               <label className="block text-sm font-medium text-foreground mb-1.5">Email</label>
               <input
@@ -78,11 +85,10 @@ function LoginForm() {
                 placeholder="you@company.com"
                 autoComplete="email"
                 required
-                className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-ring"
+                className="w-full h-10 rounded-lg border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary"
               />
             </div>
 
-            {/* Password */}
             <div>
               <label className="block text-sm font-medium text-foreground mb-1.5">Password</label>
               <div className="relative">
@@ -93,31 +99,30 @@ function LoginForm() {
                   placeholder="••••••••"
                   autoComplete="current-password"
                   required
-                  className="w-full h-10 rounded-lg border border-input bg-background px-3 pr-10 text-sm shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="w-full h-10 rounded-lg border border-border bg-background px-3 pr-10 text-sm text-foreground placeholder:text-muted-foreground shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary"
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowPassword((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
 
-            {/* Error */}
             {error && (
-              <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+              <div className="flex items-start gap-2.5 text-sm text-destructive bg-destructive/10 border border-destructive/20 rounded-lg px-3 py-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
             )}
 
-            {/* Submit */}
             <button
               type="submit"
               disabled={!form.email.trim() || !form.password.trim() || isLoading}
-              className="w-full h-10 rounded-lg bg-primary text-primary-foreground font-medium text-sm flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed mt-2"
+              className="w-full h-10 rounded-lg bg-primary text-primary-foreground font-medium text-sm flex items-center justify-center gap-2 hover:bg-brand-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed mt-2 cursor-pointer"
             >
               {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
               Sign In
@@ -129,19 +134,17 @@ function LoginForm() {
           Contact your administrator if you need access.
         </p>
       </div>
-    </div>
+    </AuthBackground>
   );
 }
-
-// ─── Page shell — wraps inner component in Suspense ───────────────────────────
 
 export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
+        <AuthBackground>
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        </div>
+        </AuthBackground>
       }
     >
       <LoginForm />
